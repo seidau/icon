@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>キャラクターオーダー作品</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      background: #fbe6f6;
+      color: #000;
+    }
+
+    .screen {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: none;
+    }
+
+    /* ===== 画面A：イントロ（開始画面） ===== */
+    #screenIntro {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #fbe6f6;
+      position: relative;
+      opacity: 1;
+      transition: opacity 0.8s ease;
+    }
+
+    #screenIntro.fading-out {
+      opacity: 0;
+    }
+
+    .intro-media-wrapper {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .intro-media-wrapper video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: right center;
+      transition: opacity 1.5s ease;
+      opacity: 1;
+    }
+
+    .intro-media-wrapper video.fading-out {
+      opacity: 0;
+    }
+
+    .intro-overlay {
+      position: absolute;
+      z-index: 1;
+      right: 1000px;
+      bottom: 500px;
+      padding: 0;
+      margin: 0;
+    }
+
+    .start-button {
+      padding: 0;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    .start-button.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .start-button img {
+      display: block;
+      height: 288px;
+    }
+
+    .start-button:active {
+      transform: translateY(1px);
+    }
+
+    /* ===== 画面B：オーダー ===== */
+    #screenOrder {
+      background: #fbe6f6;
+      color: #000;
+      overflow-y: auto;
+      padding: 24px 16px 40px;
+      opacity: 0;
+      display: none;
+      transition: opacity 0.8s ease;
+    }
+
+    #screenOrder.visible {
+      display: block;
+      opacity: 1;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    h1 { display: none; }
+    .subtitle { display: none; }
+
+    .anim-window-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .anim-window {
+      position: relative;
+      width: 640px;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 24px;
+      background: #ffd6f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+    }
+
+    .anim-window video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 1;
+      transition: opacity 0.8s ease;
+    }
+    .anim-window video.fading-out {
+      opacity: 0;
+    }
+
+    .anim-side-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 190px;
+      position: relative;
+    }
+
+    .image-button {
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .image-button img {
+      display: block;
+      max-width: 180px;
+      height: auto;
+    }
+
+    /* 説明画像：アニメ枠の左下。遅延はJSで制御するのでCSSは普通のフェードだけにする */
+    #hintImage {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 2;
+      width: 180px;
+      max-width: 40%;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      pointer-events: none;
+    }
+    #hintImage.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 保存完了画像（位置そのまま） */
+    #saveHintImage {
+      width: 180px;
+      max-width: 100%;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      pointer-events: none;
+      position: absolute;
+      top: 100px;
+      left: 0;
+    }
+    #saveHintImage.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .explain-extra-buttons {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .explain-extra-buttons.visible {
+      display: flex;
+    }
+
+    .explain-extra-button {
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .explain-extra-button img {
+      display: block;
+      max-width: 150px;
+      height: auto;
+    }
+
+    .main-row {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+    }
+
+    .main-left {
+      flex: 0 0 360px;
+    }
+
+    .main-right {
+      flex: 1;
+    }
+
+    .preview-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .preview-window {
+      width: 100%;
+      max-width: 360px;
+      height: 360px;
+      border-radius: 24px;
+      background: #ffd6f0;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-window img {
+      position: absolute;
+      width: 85%;
+      height: auto;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .preview-note { display: none; }
+
+    .order-sheet {
+      background: #ffe9fb;
+      border-radius: 16px;
+      padding: 16px 16px 24px;
+      border: 2px solid #f5b2e1;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: bold;
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .part-button {
+      border: 1px solid #999;
+      background: #fff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .part-button.active {
+      background: #ff6ec7;
+      color: #fff;
+      border-color: #ff6ec7;
+    }
+
+    .color-button {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      padding: 0;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.1);
+      text-indent: -9999px;
+    }
+
+    .color-button.active {
+      box-shadow: 0 0 0 2px #ff6ec7;
+    }
+
+    .summary {
+      margin-top: 16px;
+      font-size: 13px;
+      line-height: 1.6;
+      background: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px dashed #f08cc2;
+    }
+
+    @media (max-width: 800px) {
+      .anim-window-row {
+        flex-direction: column;
+        align-items: center;
+      }
+      .anim-side-panel {
+        align-items: center;
+      }
+      .main-row {
+        flex-direction: column;
+      }
+      .main-left,
+      .main-right {
+        flex: none;
+        width: 100%;
+      }
+      #saveHintImage {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 画面A：イントロ ===== -->
+  <div id="screenIntro" class="screen">
+    <div class="intro-media-wrapper">
+      <video id="introVideo" src="Web3.mp4" autoplay muted playsinline></video>
+    </div>
+    <div class="intro-overlay">
+      <button id="startButton" class="start-button">
+        <img src="img/start_normal.png" alt="" id="startImage">
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== 画面B：オーダー ===== -->
+  <div id="screenOrder" class="screen">
+    <div class="container">
+      <div class="anim-window-row">
+        <div class="anim-window">
+          <video id="mainAnimVideo" src="Web.mp4" muted playsinline></video>
+          <!-- 説明・追加ボタンで出すヒント画像 -->
+          <img id="hintImage" src="img/explain_hint.png" alt="">
+        </div>
+        <div class="anim-side-panel">
+          <button id="explainButton" class="image-button">
+            <img id="explainButtonImage" src="img/explain_normal.png" alt="">
+          </button>
+
+          <button id="saveButton" class="image-button">
+            <img id="saveButtonImage" src="img/save_normal.png" alt="">
+          </button>
+
+          <img id="saveHintImage" src="img/save_hint.png" alt="">
+
+          <div id="explainExtraButtons" class="explain-extra-buttons">
+            <button class="explain-extra-button" data-explain="1">
+              <img src="img/explain_btn1.png" alt="">
+            </button>
+            <button class="explain-extra-button" data-explain="2">
+              <img src="img/explain_btn2.png" alt="">
+            </button>
+            <button class="explain-extra-button" data-explain="3">
+              <img src="img/explain_btn3.png" alt="">
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-row">
+        <div class="main-left">
+          <div class="preview-wrapper">
+            <div class="preview-window">
+              <img id="backHair"  src="img/back_blue1.png"     alt="">
+              <img id="base"      src="img/base.png"           alt="">
+              <img id="eyeL"      src="img/eyeL_blue1.png"     alt="">
+              <img id="eyeR"      src="img/eyeR_blue1.png"     alt="">
+              <img id="frontHair" src="img/front_blue1.png"    alt="">
+              <img id="sideHair"  src="img/side_blue1.png"     alt="">
+              <img id="item"      src="img/item1.png"          alt="">
+              <img id="eyebrow"   src="img/eyebrow1.png"       alt="">
+              <img id="mouth"     src="img/mouth1.png"         alt="">
+              <img id="base2"     src="img/base2.png"          alt="">
+            </div>
+            <div class="preview-note">
+              右のオーダーシートで「口・目・眉・髪型・小物・色」を選ぶと、<br>
+              ここにレイヤーとして重なって表示されます。
+            </div>
+          </div>
+        </div>
+
+        <div class="main-right">
+          <div class="order-sheet">
+            <div>
+              <div class="section-title">口</div>
+              <div class="button-row" data-part="mouth">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+                <button class="part-button" data-value="4">4</button>
+                <button class="part-button" data-value="5">5</button>
+                <button class="part-button" data-value="6">6</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">目（形）</div>
+              <div class="button-row" data-part="eyePattern">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">眉毛</div>
+              <div class="button-row" data-part="eyebrow">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">右目の色</div>
+              <div class="button-row" data-part="eyeColorRight">
+                <button class="part-button color-button active" data-value="blue"    style="background:#4e6bff;">青</button>
+                <button class="part-button color-button"        data-value="pink"    style="background:#ff6eb4;">ピンク</button>
+                <button class="part-button color-button"        data-value="green"   style="background:#63d471;">緑</button>
+                <button class="part-button color-button"        data-value="red"     style="background:#ff4b4b;">赤</button>
+                <button class="part-button color-button"        data-value="yellow"  style="background:#ffd93b;">黄</button>
+                <button class="part-button color-button"        data-value="purple"  style="background:#b388ff;">紫</button>
+                <button class="part-button color-button"        data-value="orange"  style="background:#ff9f43;">オレンジ</button>
+                <button class="part-button color-button"        data-value="brown"   style="background:#8d5524;">茶</button>
+                <button class="part-button color-button"        data-value="black"   style="background:#000000;">黒</button>
+                <button class="part-button color-button"        data-value="white"   style="background:#ffffff; color:#000;">白</button>
+                <button class="part-button color-button"        data-value="cyan"    style="background:#00d2ff;">シアン</button>
+                <button class="part-button color-button"        data-value="magenta" style="background:#ff00ff;">マゼンタ</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">左目の色</div>
+              <div class="button-row" data-part="eyeColorLeft">
+                <button class="part-button color-button active" data-value="blue"    style="background:#4e6bff;">青</button>
+                <button class="part-button color-button"        data-value="pink"    style="background:#ff6eb4;">ピンク</button>
+                <button class="part-button color-button"        data-value="green"   style="background:#63d471;">緑</button>
+                <button class="part-button color-button"        data-value="red"     style="background:#ff4b4b;">赤</button>
+                <button class="part-button color-button"        data-value="yellow"  style="background:#ffd93b;">黄</button>
+                <button class="part-button color-button"        data-value="purple"  style="background:#b388ff;">紫</button>
+                <button class="part-button color-button"        data-value="orange"  style="background:#ff9f43;">オレンジ</button>
+                <button class="part-button color-button"        data-value="brown"   style="background:#8d5524;">茶</button>
+                <button class="part-button color-button"        data-value="black"   style="background:#000000;">黒</button>
+                <button class="part-button color-button"        data-value="white"   style="background:#ffffff; color:#000;">白</button>
+                <button class="part-button color-button"        data-value="cyan"    style="background:#00d2ff;">シアン</button>
+                <button class="part-button color-button"        data-value="magenta" style="background:#ff00ff;">マゼンタ</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">前髪（形）</div>
+              <div class="button-row" data-part="frontHair">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+                <button class="part-button" data-value="4">4</button>
+                <button class="part-button" data-value="5">5</button>
+                <button class="part-button" data-value="6">6</button>
+                <button class="part-button" data-value="7">7</button>
+                <button class="part-button" data-value="8">8</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">横髪（形）</div>
+              <div class="button-row" data-part="sideHair">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+                <button class="part-button" data-value="4">4</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">後ろ髪（形）</div>
+              <div class="button-row" data-part="backHair">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+                <button class="part-button" data-value="4">4</button>
+                <button class="part-button" data-value="5">5</button>
+                <button class="part-button" data-value="6">6</button>
+                <button class="part-button" data-value="7">7</button>
+                <button class="part-button" data-value="8">8</button>
+                <button class="part-button" data-value="9">9</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">髪色</div>
+              <div class="button-row" data-part="hairColor">
+                <button class="part-button color-button active" data-value="blue"    style="background:#4e6bff;">青</button>
+                <button class="part-button color-button"        data-value="pink"    style="background:#ff6eb4;">ピンク</button>
+                <button class="part-button color-button"        data-value="green"   style="background:#63d471;">緑</button>
+                <button class="part-button color-button"        data-value="red"     style="background:#ff4b4b;">赤</button>
+                <button class="part-button color-button"        data-value="yellow"  style="background:#ffd93b;">黄</button>
+                <button class="part-button color-button"        data-value="purple"  style="background:#b388ff;">紫</button>
+                <button class="part-button color-button"        data-value="orange"  style="background:#ff9f43;">オレンジ</button>
+                <button class="part-button color-button"        data-value="brown"   style="background:#8d5524;">茶</button>
+                <button class="part-button color-button"        data-value="black"   style="background:#000000;">黒</button>
+                <button class="part-button color-button"        data-value="white"   style="background:#ffffff; color:#000;">白</button>
+                <button class="part-button color-button"        data-value="cyan"    style="background:#00d2ff;">シアン</button>
+                <button class="part-button color-button"        data-value="magenta" style="background:#ff00ff;">マゼンタ</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-title">小物</div>
+              <div class="button-row" data-part="item">
+                <button class="part-button active" data-value="1">1</button>
+                <button class="part-button" data-value="2">2</button>
+                <button class="part-button" data-value="3">3</button>
+                <button class="part-button" data-value="4">4</button>
+                <button class="part-button" data-value="5">5</button>
+                <button class="part-button" data-value="6">6</button>
+                <button class="part-button" data-value="7">7</button>
+              </div>
+            </div>
+
+            <div class="summary" id="summary">
+              口：1番 / 目��1番 / 眉：1番 / 右目：青 / 左目：青 / 前髪：1番 / 横髪：1番 / 後ろ髪：1番 / 髪色：青 / 小物：1番
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== 状態管理 =====
+    const state = {
+      mouth: 1,
+      eyePattern: 1,
+      eyeColorRight: 'blue',
+      eyeColorLeft: 'blue',
+      eyebrow: 1,
+      frontHair: 1,
+      sideHair: 1,
+      backHair: 1,
+      hairColor: 'blue',
+      item: 1,
+    };
+
+    const summaryEl = document.getElementById('summary');
+    const imgElements = {
+      base2:     document.getElementById('base2'),
+      base:      document.getElementById('base'),
+      backHair:  document.getElementById('backHair'),
+      frontHair: document.getElementById('frontHair'),
+      sideHair:  document.getElementById('sideHair'),
+      item:      document.getElementById('item'),
+      eyebrow:   document.getElementById('eyebrow'),
+      eyeL:      document.getElementById('eyeL'),
+      eyeR:      document.getElementById('eyeR'),
+      mouth:     document.getElementById('mouth'),
+    };
+
+    function updateImages() {
+      if (imgElements.base2) imgElements.base2.src = 'img/base2.png';
+      if (imgElements.base)  imgElements.base.src  = 'img/base.png';
+
+      const hairColor = state.hairColor;
+      if (imgElements.backHair)  imgElements.backHair.src  = `img/back_${hairColor}${state.backHair}.png`;
+      if (imgElements.frontHair) imgElements.frontHair.src = `img/front_${hairColor}${state.frontHair}.png`;
+      if (imgElements.sideHair)  imgElements.sideHair.src  = `img/side_${hairColor}${state.sideHair}.png`;
+
+      const p  = state.eyePattern;
+      const cR = state.eyeColorRight;
+      const cL = state.eyeColorLeft;
+      if (imgElements.eyeR) imgElements.eyeR.src = `img/eyeR_${cR}${p}.png`;
+      if (imgElements.eyeL) imgElements.eyeL.src = `img/eyeL_${cL}${p}.png`;
+
+      if (imgElements.eyebrow) imgElements.eyebrow.src = `img/eyebrow${state.eyebrow}.png`;
+      if (imgElements.mouth)   imgElements.mouth.src   = `img/mouth${state.mouth}.png`;
+      if (imgElements.item)    imgElements.item.src    = `img/item${state.item}.png`;
+
+      if (summaryEl) {
+        summaryEl.textContent =
+          `口：${state.mouth}番 / 目：${state.eyePattern}番 / 眉：${state.eyebrow}番 / ` +
+          `右目：${state.eyeColorRight} / 左目：${state.eyeColorLeft} / ` +
+          `前髪：${state.frontHair}番 / 横髪：${state.sideHair}番 / 後ろ髪：${state.backHair}番 / ` +
+          `髪色：${state.hairColor} / 小物：${state.item}番`;
+      }
+    }
+
+    document.querySelectorAll('.button-row').forEach(row => {
+      const part = row.getAttribute('data-part');
+
+      row.addEventListener('click', (event) => {
+        const button = event.target.closest('.part-button');
+        if (!button) return;
+
+        const val = button.getAttribute('data-value');
+
+        if (part === 'eyeColorRight' || part === 'eyeColorLeft' || part === 'hairColor') {
+          state[part] = val;
+        } else {
+          state[part] = Number(val);
+        }
+
+        row.querySelectorAll('.part-button').forEach(b => b.classList.remove('active'));
+        button.classList.add('active');
+
+        updateImages();
+      });
+    });
+
+    updateImages();
+
+    // ===== 説明/保存ボタン & アニメ & ヒント =====
+    const explainButton      = document.getElementById('explainButton');
+    const explainButtonImage = document.getElementById('explainButtonImage');
+    const saveButton         = document.getElementById('saveButton');
+    const saveButtonImage    = document.getElementById('saveButtonImage');
+    const mainAnimVideo      = document.getElementById('mainAnimVideo');
+    const hintImage          = document.getElementById('hintImage');
+    const saveHintImage      = document.getElementById('saveHintImage');
+
+    const explainExtraButtonsBox = document.getElementById('explainExtraButtons');
+    const explainExtraButtons    = document.querySelectorAll('.explain-extra-button');
+
+    let saveHintTimer = null;
+
+    if (hintImage)     hintImage.classList.remove('visible');
+    if (saveHintImage) saveHintImage.classList.remove('visible');
+
+    if (explainButton && explainButtonImage) {
+      explainButton.addEventListener('mouseenter', () => {
+        explainButtonImage.src = 'img/explain_hover.png';
+      });
+      explainButton.addEventListener('mouseleave', () => {
+        explainButtonImage.src = 'img/explain_normal.png';
+      });
+    }
+
+    if (saveButton && saveButtonImage) {
+      saveButton.addEventListener('mouseenter', () => {
+        saveButtonImage.src = 'img/save_hover.png';
+      });
+      saveButton.addEventListener('mouseleave', () => {
+        saveButtonImage.src = 'img/save_normal.png';
+      });
+    }
+
+    // 追加3ボタン hover
+    explainExtraButtons.forEach(btn => {
+      const img = btn.querySelector('img');
+      if (!img) return;
+      const normalSrc = img.src;
+      const hoverSrc  = normalSrc.replace('.png', '_hover.png');
+
+      btn.addEventListener('mouseenter', () => {
+        img.src = hoverSrc;
+      });
+      btn.addEventListener('mouseleave', () => {
+        img.src = normalSrc;
+      });
+    });
+
+    function switchVideoFade(video, newSrc, loop = false) {
+      if (!video) return;
+      video.classList.add('fading-out');
+      setTimeout(() => {
+        video.pause();
+        video.src = newSrc;
+        video.loop = loop;
+        video.currentTime = 0;
+        video.play().catch(() => {});
+        video.classList.remove('fading-out');
+      }, 800);
+    }
+
+    // Web4 再生中は説明ボタンを無効にするフラグ
+    let explainLocked = false;
+
+    // ▼ ヒント画像の遅延表示ロジック ▼
+    let hintTimer = null;
+
+    function scheduleHint(src, delayMs) {
+      if (!hintImage) return;
+
+      // すでに予約されている表示をキャンセル
+      if (hintTimer !== null) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+      }
+
+      // いま出ているヒントを即座に消す
+      hintImage.classList.remove('visible');
+
+      // delayMsミリ秒後に新しい画像をフェードイン
+      hintTimer = setTimeout(() => {
+        hintImage.src = src;
+        void hintImage.offsetWidth; // reflow
+        hintImage.classList.add('visible');
+        hintTimer = null;
+      }, delayMs);
+    }
+    // ▲ ヒントロジックここまで ▲
+
+    // 説明ボタン：5秒後に explain_hint.png
+    if (explainButton && mainAnimVideo) {
+      explainButton.addEventListener('click', () => {
+        if (explainLocked) return;
+
+        // 5秒後に基本説明画像
+        scheduleHint('img/explain_hint.png', 5000);
+
+        // 既存の動画切��替え
+        switchVideoFade(mainAnimVideo, 'Web.mp4', false);
+
+        if (explainExtraButtonsBox) {
+          explainExtraButtonsBox.classList.add('visible');
+        }
+      });
+
+      mainAnimVideo.addEventListener('ended', () => {
+        const currentFile = mainAnimVideo.currentSrc.split('/').pop();
+        if (currentFile === 'Web.mp4') {
+          explainLocked = true;
+          switchVideoFade(mainAnimVideo, 'Web4.mp4', true);
+        } else if (currentFile === 'Web4.mp4') {
+          explainLocked = false;
+        }
+      });
+    }
+
+    // 追加ボタン：3秒後に hint1 / hint2 / hint3
+    explainExtraButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!mainAnimVideo || !hintImage) return;
+
+        const idx = btn.getAttribute('data-explain'); // "1" | "2" | "3"
+        const srcMap = {
+          '1': 'img/explain_hint1.png',
+          '2': 'img/explain_hint2.png',
+          '3': 'img/explain_hint3.png',
+        };
+        const targetSrc = srcMap[idx] || 'img/explain_hint.png';
+
+        // 3秒後に画像表示
+        scheduleHint(targetSrc, 3000);
+
+        const n = Number(idx);
+        if (n === 1 || n === 2) {
+          switchVideoFade(mainAnimVideo, 'Web5.mp4', false);
+
+          const onEnded = () => {
+            const currentFile = mainAnimVideo.currentSrc.split('/').pop();
+            if (currentFile === 'Web5.mp4') {
+              switchVideoFade(mainAnimVideo, 'Web4.mp4', true);
+            }
+            mainAnimVideo.removeEventListener('ended', onEnded);
+          };
+          mainAnimVideo.addEventListener('ended', onEnded);
+
+        } else if (n === 3) {
+          switchVideoFade(mainAnimVideo, 'Web2.mp4', false);
+
+          // 3番だけUIを閉じる仕様
+          if (explainExtraButtonsBox) {
+            explainExtraButtonsBox.classList.remove('visible');
+          }
+        }
+      });
+    });
+
+    const previewWindow = document.querySelector('.preview-window');
+
+    async function loadImageForSave(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload  = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    async function saveCurrentArtwork() {
+      if (!previewWindow) return;
+
+      const layers = [
+        document.getElementById('base2'),
+        document.getElementById('backHair'),
+        document.getElementById('base'),
+        document.getElementById('frontHair'),
+        document.getElementById('sideHair'),
+        document.getElementById('item'),
+        document.getElementById('eyebrow'),
+        document.getElementById('eyeL'),
+        document.getElementById('eyeR'),
+        document.getElementById('mouth'),
+      ].filter(Boolean);
+
+      if (layers.length === 0) return;
+
+      const canvas = document.createElement('canvas');
+      const size   = 800;
+      canvas.width  = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      for (const layer of layers) {
+        const src = layer.getAttribute('src');
+        if (!src) continue;
+        try {
+          const img = await loadImageForSave(src);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          const x = (size - w) / 2;
+          const y = (size - h) / 2;
+          ctx.drawImage(img, x, y, w, h);
+        } catch (e) {
+          console.error('画像の読み込みに失敗:', src, e);
+        }
+      }
+
+      const link = document.createElement('a');
+      link.download = 'character_artwork.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      if (hintImage) {
+        hintImage.classList.remove('visible');
+      }
+
+      switchVideoFade(mainAnimVideo, 'Web3.mp4', false);
+
+      if (saveHintImage) {
+        if (saveHintTimer) {
+          clearTimeout(saveHintTimer);
+          saveHintTimer = null;
+        }
+        saveHintImage.classList.add('visible');
+        saveHintTimer = setTimeout(() => {
+          saveHintImage.classList.remove('visible');
+        }, 4000);
+      }
+    }
+
+    if (saveButton) {
+      saveButton.addEventListener('click', () => {
+        saveCurrentArtwork();
+      });
+    }
+
+    // ===== 開始画面：Web3 → Web6ループ & ボタン1秒遅れ表示 =====
+    const introVideo = document.getElementById('introVideo');
+    const startBtn   = document.getElementById('startButton');
+    const startImg   = document.getElementById('startImage');
+    const screenIntro = document.getElementById('screenIntro');
+    const screenOrder = document.getElementById('screenOrder');
+
+    if (introVideo) {
+      introVideo.addEventListener('ended', () => {
+        introVideo.classList.add('fading-out');
+        setTimeout(() => {
+          introVideo.src = 'Web6.mp4';
+          introVideo.loop = true;
+          introVideo.currentTime = 0;
+          introVideo.play().catch(() => {});
+          introVideo.classList.remove('fading-out');
+        }, 1500);
+      });
+
+      let startButtonShown = false;
+      introVideo.addEventListener('playing', () => {
+        const currentFile = introVideo.currentSrc.split('/').pop();
+        if (!startButtonShown && currentFile === 'Web6.mp4') {
+          startButtonShown = true;
+          setTimeout(() => {
+            if (startBtn) startBtn.classList.add('visible');
+          }, 1000);
+        }
+      });
+    }
+
+    // ===== 開始ボタン：開始画面 → オーダー画面もゆっくりフェード =====
+    if (startBtn && screenIntro && screenOrder) {
+      startBtn.addEventListener('click', () => {
+        screenIntro.classList.add('fading-out');
+
+        setTimeout(() => {
+          screenIntro.style.display = 'none';
+          screenOrder.classList.add('visible');
+        }, 800);
+      });
+
+      startBtn.addEventListener('mouseenter', () => {
+        if (startImg) startImg.src = 'img/start_hover.png';
+      });
+
+      startBtn.addEventListener('mouseleave', () => {
+        if (startImg) startImg.src = 'img/start_normal.png';
+      });
+    }
+  </script>
+</body>
+</html>
